@@ -1,15 +1,25 @@
 Get-NetComputer | ForEach-Object {
-    $hostname = $_.dnshostname ?? $_.name
-
-    $ips = try {
-        (Resolve-DnsName $hostname -Type A -ErrorAction Stop).IPAddress -join ","
-    } catch {
-        "NotResolved"
+ 
+    if ($_.dnshostname) {
+        $hostname = $_.dnshostname
+    } else {
+        $hostname = $_.name
     }
-
+ 
+    $ips = @()
+    try {
+        $ips = (Resolve-DnsName $hostname -Type A -ErrorAction Stop |
+               Where-Object { $_.IPAddress } |
+               Select-Object -ExpandProperty IPAddress)
+    } catch {
+        $ips = "NotResolved"
+    }
+ 
     [PSCustomObject]@{
         Hostname = $hostname
-        IPs      = $ips
+        IPs      = ($ips -join ",")
         OS       = $_.operatingsystem
+        Enabled  = $_.useraccountcontrol
     }
+ 
 } | Export-Csv computers.csv -NoTypeInformation
